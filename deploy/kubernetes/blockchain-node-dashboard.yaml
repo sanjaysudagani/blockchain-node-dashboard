@@ -1,0 +1,104 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: blockchain-node-dashboard-env
+data:
+  API_HOST: "0.0.0.0"
+  API_PORT: "8000"
+  LOG_LEVEL: "INFO"
+  CONFIG_PATH: "config/endpoints.json"
+  DATA_PATH: "data/node_events.jsonl"
+  REQUEST_TIMEOUT_SECONDS: "10"
+  POLL_INTERVAL_SECONDS: "20"
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: blockchain-node-dashboard-config
+data:
+  endpoints.json: |
+    {
+      "poll_interval_seconds": 20,
+      "endpoints": [
+        {
+          "name": "ethereum-publicnode",
+          "chain": "ethereum",
+          "url": "https://ethereum.publicnode.com",
+          "expected_chain_id": 1,
+          "enabled": true,
+          "tags": ["public", "demo"]
+        },
+        {
+          "name": "base-publicnode",
+          "chain": "base",
+          "url": "https://base-rpc.publicnode.com",
+          "expected_chain_id": 8453,
+          "enabled": true,
+          "tags": ["public", "demo"]
+        }
+      ]
+    }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: blockchain-node-dashboard
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: blockchain-node-dashboard
+  template:
+    metadata:
+      labels:
+        app: blockchain-node-dashboard
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/path: "/metrics"
+        prometheus.io/port: "8000"
+    spec:
+      containers:
+        - name: blockchain-node-dashboard
+          image: sanjaysudagani/blockchain-node-dashboard:latest
+          ports:
+            - containerPort: 8000
+          envFrom:
+            - configMapRef:
+                name: blockchain-node-dashboard-env
+          volumeMounts:
+            - name: dashboard-config
+              mountPath: /app/config/endpoints.json
+              subPath: endpoints.json
+              readOnly: true
+            - name: dashboard-data
+              mountPath: /app/data
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 10
+            periodSeconds: 15
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 20
+            periodSeconds: 30
+      volumes:
+        - name: dashboard-config
+          configMap:
+            name: blockchain-node-dashboard-config
+        - name: dashboard-data
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: blockchain-node-dashboard
+spec:
+  selector:
+    app: blockchain-node-dashboard
+  ports:
+    - name: http
+      port: 8000
+      targetPort: 8000

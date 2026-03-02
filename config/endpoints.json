@@ -1,0 +1,29 @@
+{
+  "poll_interval_seconds": 20,
+  "endpoints": [
+    {
+      "name": "ethereum-publicnode",
+      "chain": "ethereum",
+      "url": "https://ethereum.publicnode.com",
+      "expected_chain_id": 1,
+      "enabled": true,
+      "tags": ["public", "demo"]
+    },
+    {
+      "name": "ethereum-llamarpc",
+      "chain": "ethereum",
+      "url": "https://eth.llamarpc.com",
+      "expected_chain_id": 1,
+      "enabled": true,
+      "tags": ["public", "demo"]
+    },
+    {
+      "name": "base-publicnode",
+      "chain": "base",
+      "url": "https://base-rpc.publicnode.com",
+      "expected_chain_id": 8453,
+      "enabled": true,
+      "tags": ["public", "demo"]
+    }
+  ]
+}
