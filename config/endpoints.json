@@ -10,9 +10,9 @@
       "tags": ["public", "demo"]
     },
     {
-      "name": "ethereum-llamarpc",
+      "name": "ethereum-drpc",
       "chain": "ethereum",
-      "url": "https://eth.llamarpc.com",
+      "url": "https://eth.drpc.org",
       "expected_chain_id": 1,
       "enabled": true,
       "tags": ["public", "demo"]

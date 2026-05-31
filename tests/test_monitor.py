@@ -7,11 +7,13 @@ from app.monitor import (
     parse_hex_int,
     summarize_snapshots,
 )
+from app.rpc_client import RpcResponse
 
 
 class FakeRpcClient:
     def __init__(self, values: dict[tuple[str, str], object]):
         self.values = values
+        self.timeout = 1.0
 
     def call(self, url: str, method: str, params: list[object] | None = None) -> object:
         key = (url, method)
@@ -20,8 +22,18 @@ class FakeRpcClient:
             raise value
         return value
 
-    def call_optional(self, url: str, method: str, params: list[object] | None = None) -> object | None:
+    def call_optional(
+        self, url: str, method: str, params: list[object] | None = None
+    ) -> object | None:
         return self.values.get((url, method))
+
+    def timed_call(
+        self, url: str, method: str, params: list[object] | None = None
+    ) -> RpcResponse:
+        return RpcResponse(result=self.call(url, method, params), latency_ms=1.0)
+
+    def cors_preflight(self, url: str, origin: str) -> tuple[bool, str | None]:
+        return True, origin
 
 
 def make_snapshot(name: str, chain: str, status: str, block_number: int | None) -> EndpointSnapshot:
@@ -39,6 +51,13 @@ def make_snapshot(name: str, chain: str, status: str, block_number: int | None) 
         sync_progress_pct=None,
         peer_count=10,
         client_version="test-client",
+        rpc_methods_passed=12,
+        rpc_methods_failed=0,
+        rpc_method_results=[],
+        cors_allowed=None,
+        cors_message=None,
+        websocket_subscription_ok=None,
+        websocket_message=None,
         latency_ms=120.0,
         last_checked="2026-03-02T00:00:00+00:00",
         last_success="2026-03-02T00:00:00+00:00",
@@ -96,10 +115,19 @@ def test_check_endpoint_marks_chain_mismatch_as_degraded():
             (endpoint.url, "eth_blockNumber"): "0x10",
             (endpoint.url, "eth_syncing"): False,
             (endpoint.url, "web3_clientVersion"): "test-client",
+            (endpoint.url, "net_version"): "1",
             (endpoint.url, "net_peerCount"): "0x2c",
+            (endpoint.url, "eth_getBalance"): "0x0",
+            (endpoint.url, "eth_getTransactionCount"): "0x0",
+            (endpoint.url, "eth_getCode"): "0x",
+            (endpoint.url, "eth_call"): "0x",
+            (endpoint.url, "eth_feeHistory"): {"baseFeePerGas": ["0x1", "0x2"]},
+            (endpoint.url, "eth_getLogs"): [],
+            (endpoint.url, "eth_getTransactionReceipt"): None,
         }
     )
     snapshot = check_endpoint(client, endpoint)
     assert snapshot.status == "degraded"
     assert snapshot.last_error is not None
     assert "Expected chain_id 1, got 2." in snapshot.last_error
+    assert snapshot.rpc_methods_passed == 12

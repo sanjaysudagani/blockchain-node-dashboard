@@ -1,11 +1,12 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from time import perf_counter
 from typing import Any
 
 from app.config import EndpointConfig
+from app.conformance import check_cors, check_read_methods, check_websocket_subscription
 from app.rpc_client import JsonRpcClient
 
 
@@ -24,6 +25,13 @@ class EndpointSnapshot:
     sync_progress_pct: float | None
     peer_count: int | None
     client_version: str | None
+    rpc_methods_passed: int
+    rpc_methods_failed: int
+    rpc_method_results: list[dict[str, object]]
+    cors_allowed: bool | None
+    cors_message: str | None
+    websocket_subscription_ok: bool | None
+    websocket_message: str | None
     latency_ms: float | None
     last_checked: str | None
     last_success: str | None
@@ -55,6 +63,13 @@ def empty_snapshot(endpoint: EndpointConfig) -> EndpointSnapshot:
         sync_progress_pct=None,
         peer_count=None,
         client_version=None,
+        rpc_methods_passed=0,
+        rpc_methods_failed=0,
+        rpc_method_results=[],
+        cors_allowed=None,
+        cors_message=None,
+        websocket_subscription_ok=None,
+        websocket_message=None,
         latency_ms=None,
         last_checked=None,
         last_success=None,
@@ -97,7 +112,7 @@ def normalize_syncing(payload: Any) -> tuple[bool | None, float | None]:
 
 
 def check_endpoint(client: JsonRpcClient, endpoint: EndpointConfig) -> EndpointSnapshot:
-    checked_at = datetime.now(timezone.utc).isoformat()
+    checked_at = datetime.now(UTC).isoformat()
     started_at = perf_counter()
     try:
         chain_id = parse_hex_int(client.call(endpoint.url, "eth_chainId"))
@@ -105,6 +120,12 @@ def check_endpoint(client: JsonRpcClient, endpoint: EndpointConfig) -> EndpointS
         syncing, sync_progress_pct = normalize_syncing(client.call(endpoint.url, "eth_syncing"))
         client_version = client.call_optional(endpoint.url, "web3_clientVersion")
         peer_count = parse_hex_int(client.call_optional(endpoint.url, "net_peerCount"))
+        method_results = check_read_methods(client, endpoint.url)
+        cors_allowed, cors_message = check_cors(client, endpoint.url, endpoint.cors_origin)
+        websocket_subscription_ok, websocket_message = check_websocket_subscription(
+            endpoint.ws_url,
+            client.timeout,
+        )
 
         issues: list[str] = []
         if endpoint.expected_chain_id is not None and chain_id != endpoint.expected_chain_id:
@@ -113,6 +134,15 @@ def check_endpoint(client: JsonRpcClient, endpoint: EndpointConfig) -> EndpointS
             )
         if syncing is True:
             issues.append("Endpoint reports syncing.")
+        failed_critical_methods = [
+            item.method for item in method_results if item.critical and not item.passed
+        ]
+        if failed_critical_methods:
+            issues.append(f"Critical RPC methods failed: {', '.join(failed_critical_methods)}.")
+        if cors_allowed is False:
+            issues.append(cors_message or "CORS preflight failed.")
+        if websocket_subscription_ok is False:
+            issues.append(websocket_message or "WebSocket subscription check failed.")
 
         status = "degraded" if issues else "up"
         latency_ms = round((perf_counter() - started_at) * 1000, 2)
@@ -130,6 +160,22 @@ def check_endpoint(client: JsonRpcClient, endpoint: EndpointConfig) -> EndpointS
             sync_progress_pct=sync_progress_pct,
             peer_count=peer_count,
             client_version=str(client_version) if client_version is not None else None,
+            rpc_methods_passed=sum(item.passed for item in method_results),
+            rpc_methods_failed=sum(not item.passed for item in method_results),
+            rpc_method_results=[
+                {
+                    "method": item.method,
+                    "passed": item.passed,
+                    "critical": item.critical,
+                    "latency_ms": item.latency_ms,
+                    "message": item.message,
+                }
+                for item in method_results
+            ],
+            cors_allowed=cors_allowed,
+            cors_message=cors_message,
+            websocket_subscription_ok=websocket_subscription_ok,
+            websocket_message=websocket_message,
             latency_ms=latency_ms,
             last_checked=checked_at,
             last_success=checked_at,
@@ -152,6 +198,13 @@ def check_endpoint(client: JsonRpcClient, endpoint: EndpointConfig) -> EndpointS
             sync_progress_pct=None,
             peer_count=None,
             client_version=None,
+            rpc_methods_passed=0,
+            rpc_methods_failed=0,
+            rpc_method_results=[],
+            cors_allowed=None,
+            cors_message=None,
+            websocket_subscription_ok=None,
+            websocket_message=None,
             latency_ms=latency_ms,
             last_checked=checked_at,
             last_success=None,

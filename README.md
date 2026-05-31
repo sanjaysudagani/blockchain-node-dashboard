@@ -1,8 +1,12 @@
 # Blockchain Node Dashboard
 
-Production-style blockchain infrastructure dashboard built with Python and DevOps tooling.
+Open-source EVM JSON-RPC readiness and observability service for node operators,
+platform engineers, and dapp teams.
 
-This repository gives you a clear starting point for monitoring EVM-compatible RPC endpoints. It runs a Python monitoring API, checks node health in the background, exposes Prometheus metrics, and includes a ready-to-use Grafana dashboard.
+This repository monitors EVM-compatible RPC endpoints continuously. It runs a
+Python monitoring API, exercises safe read-only JSON-RPC methods used by wallets
+and dapps, exposes Prometheus metrics, and includes a ready-to-use Grafana
+dashboard.
 
 ## Why This Project Is Useful
 
@@ -10,6 +14,9 @@ You can use this project to:
 - monitor your own blockchain RPC nodes
 - compare multiple endpoints on the same chain
 - detect endpoint outages, latency spikes, sync state, and block lag
+- validate common wallet and dapp read methods before routing production traffic
+- smoke-test optional `eth_subscribe` WebSocket support
+- verify browser-facing CORS behaviour when an expected origin is configured
 - learn how to package a Python monitoring service with Docker, Prometheus, Grafana, GitHub Actions, and Kubernetes
 - showcase Python + DevOps skills for infrastructure and SRE roles
 
@@ -28,6 +35,10 @@ For each configured endpoint, the service checks:
 - `eth_syncing`
 - `web3_clientVersion` when available
 - `net_peerCount` when available
+- common read-only methods including `eth_getBalance`, `eth_getCode`, `eth_call`,
+  `eth_feeHistory`, `eth_getLogs`, and `eth_getTransactionReceipt`
+- optional browser CORS preflight behaviour
+- optional `eth_subscribe` and `eth_unsubscribe` WebSocket compatibility
 
 From those checks it calculates:
 - endpoint status: `up`, `degraded`, or `down`
@@ -36,6 +47,12 @@ From those checks it calculates:
 - RPC latency
 - peer count
 - sync progress when a node is catching up
+- method-level compatibility state and latency
+- CORS and WebSocket readiness state when configured
+
+The service deliberately avoids transaction signing and does not send
+`eth_sendRawTransaction`. It is safe to point at public endpoints for read-only
+diagnostics.
 
 ## Included Stack
 
@@ -61,7 +78,7 @@ The repo starts with a working sample config in [config/endpoints.json](config/e
 
 It monitors these public demo endpoints:
 - `ethereum.publicnode.com`
-- `eth.llamarpc.com`
+- `eth.drpc.org`
 - `base-rpc.publicnode.com`
 
 These demo endpoints help the project work quickly for local testing, but for serious production use you should replace them with your own RPC nodes or provider URLs.

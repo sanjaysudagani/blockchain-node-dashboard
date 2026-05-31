@@ -73,6 +73,26 @@ ENDPOINT_SYNC_PROGRESS_PCT = Gauge(
     "Sync progress percentage when eth_syncing returns progress details.",
     ["endpoint", "chain"],
 )
+ENDPOINT_RPC_METHOD_UP = Gauge(
+    "blockchain_endpoint_rpc_method_up",
+    "Whether a read-only JSON-RPC method check passed (1) or failed (0).",
+    ["endpoint", "chain", "method", "critical"],
+)
+ENDPOINT_RPC_METHOD_LATENCY_SECONDS = Gauge(
+    "blockchain_endpoint_rpc_method_latency_seconds",
+    "Read-only JSON-RPC method latency in seconds.",
+    ["endpoint", "chain", "method", "critical"],
+)
+ENDPOINT_CORS_ALLOWED = Gauge(
+    "blockchain_endpoint_cors_allowed",
+    "Whether the configured browser origin passed the CORS preflight check.",
+    ["endpoint", "chain"],
+)
+ENDPOINT_WEBSOCKET_SUBSCRIPTION_OK = Gauge(
+    "blockchain_endpoint_websocket_subscription_ok",
+    "Whether an eth_subscribe and eth_unsubscribe WebSocket smoke check passed.",
+    ["endpoint", "chain"],
+)
 ENDPOINT_CHECKS_TOTAL = Counter(
     "blockchain_endpoint_checks_total",
     "Total endpoint checks by outcome.",
