@@ -1,4 +1,4 @@
-.PHONY: install run test pycheck ci-local docker-build compose-up compose-down
+.PHONY: install run test lint pycheck ci-local docker-build compose-up compose-down
 
 install:
 	python3 -m venv .venv
@@ -11,11 +11,15 @@ run:
 test:
 	.venv/bin/pytest -q
 
+lint:
+	.venv/bin/ruff check .
+
 pycheck:
 	.venv/bin/python -m py_compile app/*.py tests/*.py
 
 ci-local:
 	.venv/bin/python -m py_compile app/*.py tests/*.py
+	.venv/bin/ruff check .
 	.venv/bin/pytest -q
 
 docker-build:

@@ -25,6 +25,9 @@ jobs:
       - name: Validate syntax
         run: python3 -m py_compile app/*.py tests/*.py
 
+      - name: Lint
+        run: ruff check .
+
       - name: Run tests
         run: pytest -q
 

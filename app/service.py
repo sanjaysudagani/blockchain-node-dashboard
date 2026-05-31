@@ -13,13 +13,17 @@ from app.metrics import (
     ENDPOINT_BLOCK_LAG,
     ENDPOINT_BLOCK_NUMBER,
     ENDPOINT_CHECKS_TOTAL,
+    ENDPOINT_CORS_ALLOWED,
     ENDPOINT_ISSUES_TOTAL,
     ENDPOINT_LATENCY_SECONDS,
     ENDPOINT_PEER_COUNT,
+    ENDPOINT_RPC_METHOD_LATENCY_SECONDS,
+    ENDPOINT_RPC_METHOD_UP,
     ENDPOINT_STATUS_CODE,
     ENDPOINT_SYNC_PROGRESS_PCT,
     ENDPOINT_SYNCING,
     ENDPOINT_UP,
+    ENDPOINT_WEBSOCKET_SUBSCRIPTION_OK,
     HEALTHY_ENDPOINTS_TOTAL,
     MONITORED_ENDPOINTS_TOTAL,
     SERVICE_CYCLES_TOTAL,
@@ -113,7 +117,9 @@ class BlockchainNodeDashboardService:
                 previous_snapshot = previous_state.get(endpoint.name, empty_snapshot(endpoint))
                 current_snapshot = check_endpoint(self.client, endpoint)
                 if current_snapshot.status == "down":
-                    current_snapshot.consecutive_failures = previous_snapshot.consecutive_failures + 1
+                    current_snapshot.consecutive_failures = (
+                        previous_snapshot.consecutive_failures + 1
+                    )
                     current_snapshot.last_success = previous_snapshot.last_success
                 else:
                     current_snapshot.consecutive_failures = 0
@@ -220,13 +226,43 @@ class BlockchainNodeDashboardService:
                 snapshot.peer_count if snapshot.peer_count is not None else float("nan")
             )
             ENDPOINT_SYNCING.labels(**labels).set(
-                1 if snapshot.syncing is True else (0 if snapshot.syncing is False else float("nan"))
+                1
+                if snapshot.syncing is True
+                else (0 if snapshot.syncing is False else float("nan"))
             )
             ENDPOINT_SYNC_PROGRESS_PCT.labels(**labels).set(
                 snapshot.sync_progress_pct
                 if snapshot.sync_progress_pct is not None
                 else float("nan")
             )
+            ENDPOINT_CORS_ALLOWED.labels(**labels).set(
+                1
+                if snapshot.cors_allowed is True
+                else (0 if snapshot.cors_allowed is False else float("nan"))
+            )
+            ENDPOINT_WEBSOCKET_SUBSCRIPTION_OK.labels(**labels).set(
+                1
+                if snapshot.websocket_subscription_ok is True
+                else (
+                    0
+                    if snapshot.websocket_subscription_ok is False
+                    else float("nan")
+                )
+            )
+            for method_result in snapshot.rpc_method_results:
+                method_labels = {
+                    **labels,
+                    "method": str(method_result["method"]),
+                    "critical": str(method_result["critical"]).lower(),
+                }
+                ENDPOINT_RPC_METHOD_UP.labels(**method_labels).set(
+                    1 if method_result["passed"] else 0
+                )
+                ENDPOINT_RPC_METHOD_LATENCY_SECONDS.labels(**method_labels).set(
+                    float(method_result["latency_ms"]) / 1000
+                    if method_result["latency_ms"] is not None
+                    else float("nan")
+                )
             ENDPOINT_CHECKS_TOTAL.labels(
                 endpoint=snapshot.name,
                 chain=snapshot.chain,
